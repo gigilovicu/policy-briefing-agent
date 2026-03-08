@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Policy Briefing Agent</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --ink: #1a1a2e;
+  --paper: #f5f0e8;
+  --cream: #ede8dc;
+  --accent: #c5392a;
+  --accent-light: #e8d5d2;
+  --gold: #b8943f;
+  --gold-light: #f0e8d0;
+  --muted: #7a7060;
+  --border: #d4ccbc;
+  --card: #faf7f2;
+  --success: #2d6a4f;
+  --blue: #2c5f8a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
+
+header { background: var(--ink); color: var(--paper); padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--gold); flex-shrink: 0; }
+.logo { font-family: 'Playfair Display', serif; font-size: 1.35rem; }
+.logo span { color: var(--gold); }
+.header-tag { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: #555; letter-spacing: 0.15em; text-transform: uppercase; }
+
+.app { display: flex; flex: 1; height: calc(100vh - 59px); overflow: hidden; }
+
+.sidebar { width: 280px; min-width: 280px; background: var(--ink); color: var(--paper); display: flex; flex-direction: column; border-right: 1px solid #252540; overflow-y: auto; }
+.sb-section { padding: 18px 20px; border-bottom: 1px solid #252540; }
+.sb-label { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+.sb-btn { width: 100%; padding: 9px 12px; background: transparent; color: #aaa; border: 1px solid #2a2a45; border-radius: 4px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; margin-top: 6px; transition: all 0.18s; text-align: left; }
+.sb-btn:hover { background: #252545; color: var(--paper); }
+.sb-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+.sb-btn.gold { border-color: #4a3a15; color: var(--gold); }
+.sb-btn.gold:hover { background: #2a2010; }
+.sb-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.profile-empty { font-size: 0.8rem; color: #555; font-style: italic; line-height: 1.6; }
+.profile-tag { display: inline-block; background: #252540; color: var(--gold-light); font-size: 0.68rem; padding: 2px 7px; border-radius: 3px; margin: 2px 2px 2px 0; font-family: 'DM Mono', monospace; }
+.doc-item { padding: 10px 0; border-bottom: 1px solid #1e1e38; cursor: pointer; }
+.doc-item:last-child { border-bottom: none; }
+.doc-item-title { font-size: 0.8rem; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+.doc-item-meta { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: #555; }
+.doc-item:hover .doc-item-title { color: var(--gold); }
+
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.tabs { background: var(--cream); border-bottom: 2px solid var(--border); display: flex; padding: 0 24px; flex-shrink: 0; }
+.tab { padding: 13px 18px; font-size: 0.8rem; font-weight: 500; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.18s; }
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+.content { flex: 1; overflow-y: auto; padding: 28px 36px; }
+
+.interview-wrap { max-width: 660px; margin: 0 auto; }
+.interview-head { margin-bottom: 28px; }
+.interview-head h2 { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin-bottom: 8px; }
+.interview-head p { color: var(--muted); font-size: 0.88rem; line-height: 1.7; }
+.progress-bar { height: 3px; background: var(--border); border-radius: 2px; margin: 18px 0 26px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 2px; transition: width 0.5s ease; }
+
+.q-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 26px; margin-bottom: 18px; }
+.q-num { font-family: 'DM Mono', monospace; font-size: 0.62rem; color: var(--gold); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 7px; }
+.q-text { font-family: 'Playfair Display', serif; font-size: 1.12rem; margin-bottom: 5px; line-height: 1.5; }
+.q-hint { font-size: 0.77rem; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+
+.input-field { width: 100%; padding: 11px 13px; border: 1.5px solid var(--border); border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 0.86rem; background: white; color: var(--ink); transition: border-color 0.2s; resize: vertical; }
+.input-field:focus { outline: none; border-color: var(--gold); }
+.chip-group { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+.chip { padding: 6px 13px; border: 1.5px solid var(--border); border-radius: 20px; font-size: 0.78rem; cursor: pointer; transition: all 0.18s; background: white; color: var(--ink); user-select: none; }
+.chip:hover { border-color: var(--gold); color: var(--gold); }
+.chip.selected { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+.nav-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+.btn { padding: 10px 22px; border-radius: 5px; font-family: 'DM Sans', sans-serif; font-size: 0.86rem; font-weight: 500; cursor: pointer; transition: all 0.18s; border: none; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:hover { background: #a82e21; }
+.btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.btn-secondary:hover { color: var(--ink); border-color: var(--ink); }
+
+.dynamic-panel { background: #0f1a0a; border: 1px solid #2a4a1a; border-radius: 8px; padding: 18px 20px; margin-bottom: 20px; }
+.dynamic-panel-label { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: #8bc34a; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 7px; }
+.dynamic-panel p { font-size: 0.82rem; color: #999; line-height: 1.6; }
+
+.upload-area { border: 2px dashed var(--border); border-radius: 10px; padding: 40px 28px; text-align: center; background: var(--card); cursor: pointer; transition: all 0.22s; margin-bottom: 20px; }
+.upload-area:hover, .upload-area.dragover { border-color: var(--gold); background: var(--gold-light); }
+.upload-icon { font-size: 2.2rem; margin-bottom: 10px; }
+.upload-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; margin-bottom: 5px; }
+.upload-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 14px; }
+.text-input-section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+.text-input-label { font-family: 'DM Mono', monospace; font-size: 0.62rem; color: var(--gold); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 10px; }
+.alert { background: var(--accent-light); border: 1px solid #dbb; border-radius: 6px; padding: 11px 15px; font-size: 0.82rem; color: var(--accent); margin-bottom: 14px; }
+.success-banner { background: #d8f0e4; border: 1px solid #aad4bc; border-radius: 6px; padding: 11px 15px; font-size: 0.82rem; color: var(--success); margin-bottom: 14px; }
+
+.summary-wrap { max-width: 800px; margin: 0 auto; }
+.summary-head { margin-bottom: 24px; }
+.summary-head h2 { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin-bottom: 6px; }
+.summary-head p { font-size: 0.88rem; color: var(--muted); line-height: 1.6; }
+.summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.summary-card-header { background: var(--ink); color: var(--paper); padding: 16px 22px; display: flex; justify-content: space-between; align-items: flex-start; }
+.summary-doc-title { font-family: 'Playfair Display', serif; font-size: 1.05rem; margin-bottom: 3px; }
+.summary-doc-meta { font-family: 'DM Mono', monospace; font-size: 0.62rem; color: #666; }
+.rel-badge { font-family: 'DM Mono', monospace; font-size: 0.62rem; padding: 3px 9px; border-radius: 3px; font-weight: 600; white-space: nowrap; }
+.summary-body { padding: 22px; }
+.summary-oneliner { font-family: 'Playfair Display', serif; font-size: 1rem; font-style: italic; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.s-section { margin-bottom: 20px; }
+.s-section:last-child { margin-bottom: 0; }
+.s-label { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--accent); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 7px; display: flex; align-items: center; gap: 8px; }
+.s-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.s-text { font-size: 0.86rem; line-height: 1.75; color: #333; }
+.bullet-item { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start; }
+.bullet-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+.dot-gold { background: var(--gold); }
+.dot-red { background: var(--accent); }
+.dot-blue { background: var(--blue); }
+.dot-grey { background: #aaa; }
+.rec-box { background: var(--gold-light); border-radius: 6px; padding: 13px; border: 1px solid #ddc87a; }
+
+.chat-section { border-top: 2px solid var(--border); background: white; }
+.chat-toggle { padding: 12px 22px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; transition: background 0.15s; user-select: none; }
+.chat-toggle:hover { background: var(--cream); }
+.chat-toggle-label { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--blue); }
+.chat-count { font-family: 'DM Mono', monospace; font-size: 0.65rem; background: var(--blue); color: white; padding: 1px 6px; border-radius: 10px; }
+.chat-panel { display: none; border-top: 1px solid var(--border); flex-direction: column; }
+.chat-panel.open { display: flex; }
+.chat-messages { padding: 16px 22px; max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.chat-msg { display: flex; gap: 10px; align-items: flex-start; }
+.chat-msg.user { flex-direction: row-reverse; }
+.chat-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; flex-shrink: 0; font-family: 'DM Mono', monospace; }
+.avatar-agent { background: var(--ink); color: var(--gold); }
+.avatar-user { background: var(--blue); color: white; }
+.chat-bubble { max-width: 80%; padding: 10px 14px; border-radius: 8px; font-size: 0.83rem; line-height: 1.65; }
+.bubble-agent { background: var(--cream); color: var(--ink); border-radius: 8px 8px 8px 2px; }
+.bubble-user { background: var(--blue); color: white; border-radius: 8px 8px 2px 8px; }
+.chat-input-row { padding: 12px 22px; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-end; background: var(--cream); }
+.chat-input { flex: 1; padding: 9px 13px; border: 1.5px solid var(--border); border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 0.83rem; background: white; resize: none; max-height: 100px; }
+.chat-input:focus { outline: none; border-color: var(--blue); }
+.chat-send { padding: 9px 16px; background: var(--blue); color: white; border: none; border-radius: 6px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.83rem; transition: background 0.18s; white-space: nowrap; }
+.chat-send:hover { background: #1e4a6e; }
+.chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
+.chat-typing { font-size: 0.75rem; color: var(--muted); font-style: italic; padding: 4px 22px; }
+
+.loading-state { text-align: center; padding: 60px 24px; }
+.loading-spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.85s linear infinite; margin: 0 auto 14px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-family: 'Playfair Display', serif; font-size: 1.05rem; color: var(--muted); margin-bottom: 5px; }
+.loading-sub { font-size: 0.78rem; color: var(--muted); }
+.empty-state { text-align: center; padding: 70px 28px; max-width: 440px; margin: 0 auto; }
+.empty-icon { font-size: 2.8rem; margin-bottom: 14px; opacity: 0.45; }
+.empty-title { font-family: 'Playfair Display', serif; font-size: 1.3rem; margin-bottom: 8px; color: var(--muted); }
+.empty-sub { font-size: 0.83rem; color: var(--muted); line-height: 1.65; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* PASSWORD GATE */
+#passwordGate { position:fixed; inset:0; background:#1a1a2e; display:flex; align-items:center; justify-content:center; z-index:9999; }
+#passwordGate.hidden { display:none; }
+.pw-box { background:#12121f; border:1px solid #2a2a4a; border-radius:12px; padding:48px 40px; max-width:400px; width:90%; text-align:center; }
+.pw-logo { font-family:'Playfair Display',serif; font-size:1.6rem; color:#f5f0e8; margin-bottom:6px; }
+.pw-logo span { color:#b8943f; }
+.pw-sub { font-size:0.82rem; color:#555; margin-bottom:32px; font-family:'DM Sans',sans-serif; }
+.pw-input { width:100%; background:#1a1a2e; border:1px solid #2a2a4a; border-radius:6px; padding:12px 16px; color:#f5f0e8; font-size:1rem; font-family:'DM Sans',sans-serif; box-sizing:border-box; margin-bottom:12px; outline:none; text-align:center; letter-spacing:0.1em; }
+.pw-input:focus { border-color:#b8943f; }
+.pw-btn { width:100%; background:#b8943f; color:#1a1a2e; border:none; border-radius:6px; padding:12px; font-size:0.9rem; font-weight:600; font-family:'DM Sans',sans-serif; cursor:pointer; margin-bottom:12px; }
+.pw-btn:hover { background:#c8a44f; }
+.pw-error { color:#c5392a; font-size:0.8rem; font-family:'DM Mono',monospace; min-height:20px; }
+
+/* BACKGROUND LIBRARY */
+.bg-doc-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 12px; display: flex; align-items: flex-start; gap: 14px; }
+.bg-doc-icon { font-size: 1.5rem; flex-shrink: 0; margin-top: 2px; }
+.bg-doc-body { flex: 1; min-width: 0; }
+.bg-doc-label { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--gold); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
+.bg-doc-title { font-size: 0.88rem; font-weight: 500; color: var(--ink); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bg-doc-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+.bg-doc-remove { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; transition: color 0.15s; }
+.bg-doc-remove:hover { color: var(--accent); }
+.bg-active-pill { display: inline-flex; align-items: center; gap: 5px; background: #1a2a0a; border: 1px solid #3a5a1a; color: #8bc34a; font-family: 'DM Mono', monospace; font-size: 0.62rem; padding: 3px 8px; border-radius: 3px; }
+
+</style>
+</head>
+<body>
+
+<!-- PASSWORD GATE -->
+<div id="passwordGate">
+  <div class="pw-box">
+    <div class="pw-logo">Policy <span>Briefing</span> Agent</div>
+    <div class="pw-sub">Enter your password to continue</div>
+    <input class="pw-input" type="password" id="pwInput" placeholder="Password"
+      onkeydown="if(event.key==='Enter') checkPassword()">
+    <button class="pw-btn" onclick="checkPassword()">Enter →</button>
+    <div class="pw-error" id="pwError"></div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">Policy <span>Briefing</span> Agent</div>
+  <div style="display:flex;align-items:center;gap:16px">
+    <div id="saveStatus" style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#555"></div>
+    <div class="header-tag">Powered by Claude AI</div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-section">
+      <div class="sb-label">Data & Backup</div>
+      <div id="localSaveStatus" style="font-size:0.72rem;color:#555;margin-bottom:8px;font-style:italic">Loading…</div>
+      <button class="sb-btn" onclick="exportData()" style="margin-bottom:4px">↓ Export backup (.json)</button>
+      <button class="sb-btn" onclick="document.getElementById('importFileInput').click()">↑ Import backup</button>
+      <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Your Profile</div>
+      <div id="profileDisplay" class="profile-empty">Complete the interview to personalise your briefings.</div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Navigation</div>
+      <button class="sb-btn active" id="navInterview" onclick="switchTab('interview')">⚙ Profile Interview</button>
+      <button class="sb-btn" id="navUpload" onclick="switchTab('upload')">＋ Add Document</button>
+      <button class="sb-btn" id="navSummaries" onclick="switchTab('summaries')">◈ My Briefings</button>
+      <button class="sb-btn" id="navBackground" onclick="switchTab('background')">⊞ Background Library</button>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Profile Refresh</div>
+      <div style="font-size:0.73rem;color:#555;line-height:1.6;margin-bottom:10px">Re-run the interview to update your needs. The Smart option generates tailored questions based on your documents and chats.</div>
+      <button class="sb-btn" onclick="startStaticReinterview()">↺ Full Re-interview</button>
+      <button class="sb-btn gold" id="btnDynamic" onclick="startDynamicReinterview()" disabled>✦ Smart Re-interview</button>
+      <div id="dynamicNote" style="font-size:0.68rem;color:#555;margin-top:6px;font-style:italic">Available after your first document</div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Background Library</div>
+      <div id="bgLibSidebar" class="profile-empty">No background documents yet.</div>
+    </div>
+    <div class="sb-section" style="flex:1">
+      <div class="sb-label">Documents</div>
+      <div id="docList"><div class="profile-empty">No documents yet.</div></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="tabs">
+      <div class="tab active" id="tabInterview" onclick="switchTab('interview')">Profile Interview</div>
+      <div class="tab" id="tabUpload" onclick="switchTab('upload')">Upload Document</div>
+      <div class="tab" id="tabSummaries" onclick="switchTab('summaries')">My Briefings</div>
+      <div class="tab" id="tabBackground" onclick="switchTab('background')">Background Library</div>
+    </div>
+
+    <!-- INTERVIEW PANEL -->
+    <div class="content" id="panelInterview">
+      <div class="interview-wrap">
+        <div class="interview-head">
+          <h2 id="ivTitle">Let's personalise your briefings</h2>
+          <p id="ivSubtitle">Answer a few questions so the agent understands your role and priorities. Takes about 3 minutes.</p>
+          <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+        </div>
+        <div id="dynamicNotice" style="display:none"></div>
+        <div id="questionArea"></div>
+        <div class="nav-btns">
+          <button class="btn btn-secondary" id="btnBack" onclick="prevQuestion()" style="display:none">← Back</button>
+          <button class="btn btn-primary" id="btnNext" onclick="nextQuestion()">Continue →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPLOAD PANEL -->
+    <div class="content" id="panelUpload" style="display:none">
+      <div style="max-width:660px;margin:0 auto">
+        <div class="interview-head">
+          <h2>Add Documents</h2>
+          <p>Upload one document for an individual briefing, or select multiple files at once for a weekly digest that synthesises across all of them.</p>
+        </div>
+        <div id="uploadAlert"></div>
+
+        <!-- File input — hidden, triggered by buttons below -->
+        <input type="file" id="fileInput" accept=".pdf,.txt" multiple style="display:none" onchange="handleFileSelect(event)">
+
+        <!-- Drop zone -->
+        <div class="upload-area" id="dropZone"
+          ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <div class="upload-icon">📄</div>
+          <div class="upload-title">Drop files here</div>
+          <div class="upload-sub">PDF or text files — one for a briefing, several for a weekly digest</div>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <button class="btn btn-secondary" type="button" onclick="pickSingleFile()">Choose File</button>
+            <button class="btn btn-primary" type="button" onclick="pickMultipleFiles()">Choose Multiple Files (Weekly Digest)</button>
+          </div>
+        </div>
+
+        <!-- Queued files display -->
+        <div id="fileQueue" style="display:none;margin-bottom:20px">
+          <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--gold);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:10px">Files queued</div>
+          <div id="fileQueueList"></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+            <button class="btn btn-secondary" onclick="clearQueue()">Clear</button>
+            <button class="btn btn-primary" id="btnProcessQueue" onclick="processQueue()">Generate Briefings →</button>
+          </div>
+        </div>
+
+        <!-- Paste text -->
+        <div class="text-input-section">
+          <div class="text-input-label">Or paste document text</div>
+          <input class="input-field" id="docTitleInput" placeholder="Document title (optional)" style="margin-bottom:10px">
+          <textarea class="input-field" id="pasteText" rows="7" placeholder="Paste the full text of a policy paper, report, or briefing note here…"></textarea>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px">
+            <button class="btn btn-primary" onclick="analyzeText()">Generate Briefing →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUMMARIES PANEL -->
+    <div class="content" id="panelSummaries" style="display:none">
+      <div class="summary-wrap">
+        <div class="summary-head">
+          <h2>My Briefings</h2>
+          <p>Tailored summaries filtered for what matters to you. Use the chat on each briefing to ask questions — your conversations help the agent learn your needs over time.</p>
+        </div>
+        <div id="summariesArea">
+          <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <div class="empty-title">No briefings yet</div>
+            <div class="empty-sub">Upload a document or paste text to generate your first briefing.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- BACKGROUND LIBRARY PANEL -->
+    <div class="content" id="panelBackground" style="display:none">
+      <div style="max-width:660px;margin:0 auto">
+        <div class="interview-head">
+          <h2>Background Library</h2>
+          <p>Add standing documents — analytical frameworks, methodologies, or reference materials — that provide a persistent context layer for all your briefings. The agent uses these to interpret new documents without letting them dominate every summary.</p>
+        </div>
+
+        <div id="bgAlert"></div>
+
+        <!-- Add background document form -->
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px;margin-bottom:24px">
+          <div class="text-input-label" style="margin-bottom:14px">Add a background document</div>
+
+          <input class="input-field" id="bgDocLabel" placeholder="Short label — e.g. 'Debt Sustainability Framework', 'G20 Work Programme 2025'" style="margin-bottom:10px">
+          <textarea class="input-field" id="bgDocDesc" rows="2" placeholder="Brief description of what this is and how it should inform your briefings (optional)" style="margin-bottom:10px"></textarea>
+
+          <input type="file" id="bgFileInput" accept=".pdf,.txt" style="display:none" onchange="handleBgFileSelect(event)">
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-secondary" type="button" onclick="document.getElementById('bgFileInput').click()">Upload File (PDF / TXT)</button>
+            <button class="btn btn-secondary" type="button" onclick="toggleBgPaste()">Paste Text Instead</button>
+          </div>
+
+          <div id="bgPasteArea" style="display:none;margin-top:12px">
+            <textarea class="input-field" id="bgDocText" rows="7" placeholder="Paste the text of your framework, methodology, or reference document here…"></textarea>
+            <div style="display:flex;justify-content:flex-end;margin-top:10px">
+              <button class="btn btn-primary" onclick="addBgDocFromPaste()">Add to Library →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Library list -->
+        <div id="bgLibList">
+          <div class="empty-state" style="padding:40px 20px">
+            <div class="empty-icon">📚</div>
+            <div class="empty-title">Library is empty</div>
+            <div class="empty-sub">Add analytical frameworks or methodologies that the agent should use as a lens when reading your documents.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// PASSWORD GATE
+// ═══════════════════════════════════════
+// Change this to your own password
+const APP_PASSWORD = 'changeme123';
+const SESSION_KEY = 'pba_auth';
+
+function checkPassword() {
+  const val = document.getElementById('pwInput').value;
+  if (val === APP_PASSWORD) {
+    sessionStorage.setItem(SESSION_KEY, '1');
+    document.getElementById('passwordGate').classList.add('hidden');
+    document.getElementById('pwInput').value = '';
+  } else {
+    document.getElementById('pwError').textContent = 'Incorrect password. Try again.';
+    document.getElementById('pwInput').value = '';
+    document.getElementById('pwInput').focus();
+  }
+}
+
+// Check session on load — if already authenticated this session, skip gate
+if (sessionStorage.getItem(SESSION_KEY) === '1') {
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('passwordGate').classList.add('hidden');
+  });
+}
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let userProfile = {};
+let documents = [];
+let backgroundDocs = []; // persistent analytical frameworks / reference docs
+let currentQuestion = 0;
+let answers = {};
+let interviewMode = 'initial'; // 'initial' | 'static' | 'dynamic'
+let activeDynamicQuestions = [];
+
+// ═══════════════════════════════════════
+// STATIC QUESTIONS
+// ═══════════════════════════════════════
+const STATIC_QUESTIONS = [
+  { id:'role', label:'Question 1 of 10', text:'What is your primary role?', hint:'Helps the agent frame summaries in the right context.', type:'text', placeholder:'e.g. Senior Financial Policy Advisor, Economist, Deputy Director…' },
+  { id:'organisation', label:'Question 2 of 10', text:'What type of organisation do you work in?', hint:'Pick the closest match.', type:'chips', options:['International organisation (UN, IMF, WB, OECD…)','Regional body (EU, AU, ASEAN…)','Central bank / financial authority','Finance ministry / treasury','Think tank / research institute','Private sector','Other'] },
+  { id:'coordination', label:'Question 3 of 10', text:'Who or what do you typically coordinate between?', hint:'e.g. member states, departments, international partners, working groups.', type:'textarea', placeholder:'Describe your coordination scope…' },
+  { id:'topics', label:'Question 4 of 10', text:'Which subject areas are most central to your work?', hint:'Select all that apply.', type:'multichips', options:['Fiscal policy','Monetary policy','Financial stability','Debt & sovereign finance','Trade & investment','Development finance','Climate & green finance','Regulation & supervision','International taxation','Capital flows','Economic governance','Labour & social policy'] },
+  { id:'horizon', label:'Question 5 of 10', text:'What is your primary time horizon?', hint:'Shapes whether the agent emphasises near-term signals or structural analysis.', type:'chips', options:['Immediate / operational (days–weeks)','Conjunctural / cyclical (months–1 year)','Medium-term structural (1–5 years)','Long-term / strategic (5+ years)','Mix of all of the above'] },
+  { id:'outputs', label:'Question 6 of 10', text:'What kinds of outputs does your work produce?', hint:'Select all that apply.', type:'multichips', options:['Policy recommendations','Briefing notes for senior officials','Technical reports / papers','Meeting preparation / talking points','Coordination & stakeholder communications','Legislative / regulatory input','Internal analysis / research'] },
+  { id:'priorities', label:'Question 7 of 10', text:'What are your top 2–3 priority issues or concerns right now?', hint:'These are used to flag the most relevant passages in every document.', type:'textarea', placeholder:'e.g. Global debt vulnerabilities in low-income countries, implications of US fiscal trajectory…' },
+  { id:'stakeholders', label:'Question 8 of 10', text:'Who are the main stakeholders or audiences for your work?', hint:'Who reads your outputs, or whom you need to persuade or inform.', type:'textarea', placeholder:'e.g. Finance ministers, G20 deputies, IMF/World Bank staff, parliamentary committees…' },
+  { id:'summaryDepth', label:'Question 9 of 10', text:'How detailed would you like your briefings to be?', hint:'Sets the default depth for every summary.', type:'chips', options:['Executive snapshot — key points only, very concise','Standard briefing — balanced depth, main findings and implications','Deep dive — comprehensive, include technical detail and caveats'] },
+  { id:'geoFocus', label:'Question 10 of 10', text:'Are there specific countries, regions, or institutions you focus on?', hint:'The agent gives extra prominence to information touching these.', type:'textarea', placeholder:'e.g. Sub-Saharan Africa, G20 economies, Euro area, IMF/World Bank, BIS…' }
+];
+
+// ═══════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════
+function switchTab(tab) {
+  ['interview','upload','summaries','background'].forEach(t => {
+    document.getElementById('panel'+cap(t)).style.display = t===tab?'block':'none';
+    document.getElementById('tab'+cap(t)).classList.toggle('active', t===tab);
+    const n = document.getElementById('nav'+cap(t));
+    if(n) n.classList.toggle('active', t===tab);
+  });
+}
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+
+// ═══════════════════════════════════════
+// INTERVIEW ENGINE
+// ═══════════════════════════════════════
+const activeQs = () => interviewMode==='dynamic' ? activeDynamicQuestions : STATIC_QUESTIONS;
+
+function renderQuestion() {
+  const qs = activeQs();
+  const q = qs[currentQuestion];
+  if (!q) return;
+  document.getElementById('progressFill').style.width = Math.round(currentQuestion/qs.length*100)+'%';
+  document.getElementById('btnBack').style.display = currentQuestion>0?'inline-block':'none';
+  document.getElementById('btnNext').textContent = currentQuestion===qs.length-1 ? 'Save Profile →' : 'Continue →';
+
+  const saved = answers[q.id]||'';
+  let html = '';
+  if (q.type==='text') {
+    html = `<input class="input-field" id="qInput" placeholder="${q.placeholder||''}" value="${saved.replace(/"/g,'&quot;')}">`;
+  } else if (q.type==='textarea') {
+    html = `<textarea class="input-field" id="qInput" rows="4" placeholder="${q.placeholder||''}">${saved}</textarea>`;
+  } else if (q.type==='chips') {
+    html = `<div class="chip-group">${q.options.map(o=>`<div class="chip ${saved===o?'selected':''}" onclick="selectChip(this,'single')">${o}</div>`).join('')}</div>`;
+  } else if (q.type==='multichips') {
+    const arr = saved?saved.split('|||'):[];
+    html = `<div class="chip-group">${q.options.map(o=>`<div class="chip ${arr.includes(o)?'selected':''}" onclick="selectChip(this,'multi')">${o}</div>`).join('')}</div>`;
+  }
+  document.getElementById('questionArea').innerHTML = `<div class="q-card"><div class="q-num">${q.label}</div><div class="q-text">${q.text}</div><div class="q-hint">${q.hint}</div>${html}</div>`;
+}
+
+function selectChip(el, mode) {
+  if (mode==='single') { document.querySelectorAll('.chip').forEach(c=>c.classList.remove('selected')); el.classList.add('selected'); }
+  else el.classList.toggle('selected');
+}
+
+function getAnswer() {
+  const q = activeQs()[currentQuestion];
+  if (q.type==='text'||q.type==='textarea') return document.getElementById('qInput')?.value.trim()||'';
+  if (q.type==='chips') { const s=document.querySelector('.chip.selected'); return s?s.textContent:''; }
+  if (q.type==='multichips') return Array.from(document.querySelectorAll('.chip.selected')).map(c=>c.textContent).join('|||');
+  return '';
+}
+
+function nextQuestion() {
+  const qs = activeQs();
+  answers[qs[currentQuestion].id] = getAnswer();
+  if (currentQuestion < qs.length-1) { currentQuestion++; renderQuestion(); }
+  else completeInterview();
+}
+
+function prevQuestion() {
+  if (currentQuestion>0) {
+    answers[activeQs()[currentQuestion].id] = getAnswer();
+    currentQuestion--;
+    renderQuestion();
+  }
+}
+
+function completeInterview() {
+  const mode = interviewMode;
+  Object.assign(userProfile, answers);
+  userProfile._lastUpdated = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  if (mode==='dynamic') userProfile._smartUpdated = true;
+  interviewMode = 'initial';
+  updateProfileDisplay();
+  driveScheduleSave();
+  switchTab('upload');
+  document.getElementById('tabInterview').textContent = '✓ Profile Set';
+  document.getElementById('navInterview').textContent = '⚙ Profile';
+  const msg = mode==='dynamic'
+    ? '✦ Smart profile updated — refined based on your documents and conversations.'
+    : '✓ Profile saved. Upload a document to generate your first briefing.';
+  setUploadAlert(msg,'success');
+}
+
+// ═══════════════════════════════════════
+// RE-INTERVIEWS
+// ═══════════════════════════════════════
+function startStaticReinterview() {
+  interviewMode = 'static';
+  answers = {...userProfile};
+  currentQuestion = 0;
+  document.getElementById('ivTitle').textContent = 'Update your profile';
+  document.getElementById('ivSubtitle').textContent = 'Your previous answers are pre-filled. Change anything that has shifted.';
+  document.getElementById('dynamicNotice').style.display = 'none';
+  switchTab('interview');
+  renderQuestion();
+}
+
+async function startDynamicReinterview() {
+  if (!documents.length) return;
+  const btn = document.getElementById('btnDynamic');
+  btn.disabled = true;
+  btn.textContent = '✦ Generating questions…';
+
+  const docContext = documents.slice(0,6).map(d => {
+    const userChats = (d.chatHistory||[]).filter(m=>m.role==='user').map(m=>m.content).join(' | ');
+    return `Doc: "${d.title}"\nSummary: ${d.summary?.oneliner||''}\nUser asked about: ${userChats||'(no chat)'}`;
+  }).join('\n\n');
+
+  const prompt = `You are refining a policy advisor's briefing profile based on their actual usage.
+
+CURRENT PROFILE:
+${buildProfileText()}
+
+THEIR DOCUMENT HISTORY AND CHAT QUESTIONS:
+${docContext}
+
+Generate 5 targeted follow-up questions that:
+1. Probe gaps or ambiguities in the current profile
+2. Reflect specific topics/regions/institutions appearing in their documents
+3. Explore concerns suggested by what they've asked in chat
+4. Are more specific and nuanced than generic onboarding questions
+5. Will sharpen how the agent filters and frames future briefings
+
+Return ONLY a JSON array, no markdown:
+[{"id":"dynamic_1","label":"Question 1 of 5","text":"...","hint":"...","type":"textarea","placeholder":"..."}]
+All questions must be type "textarea".`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1000,
+        system:'Generate interview questions. Return ONLY a valid JSON array, no prose, no markdown fences.',
+        messages:[{role:'user',content:prompt}] })
+    });
+    const data = await res.json();
+    const raw = data.content.map(i=>i.text||'').join('');
+    activeDynamicQuestions = JSON.parse(raw.replace(/```json|```/g,'').trim());
+
+    interviewMode = 'dynamic';
+    answers = {...userProfile};
+    currentQuestion = 0;
+    document.getElementById('ivTitle').textContent = 'Smart profile update';
+    document.getElementById('ivSubtitle').textContent = 'These questions were generated from your documents and conversations — tailored specifically to you.';
+    const notice = document.getElementById('dynamicNotice');
+    notice.style.display = 'block';
+    notice.innerHTML = `<div class="dynamic-panel"><div class="dynamic-panel-label">✦ AI-generated questions</div><p>The agent analysed your ${documents.length} document${documents.length>1?'s':''} and chat history to identify where your profile can be sharpened.</p></div>`;
+    switchTab('interview');
+    renderQuestion();
+  } catch(err) {
+    console.error(err);
+    alert('Could not generate smart questions: '+err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✦ Smart Re-interview';
+  }
+}
+
+// ═══════════════════════════════════════
+// PROFILE DISPLAY
+// ═══════════════════════════════════════
+function updateProfileDisplay() {
+  const topics = (userProfile.topics||'').split('|||').filter(Boolean);
+  const depthShort = (userProfile.summaryDepth||'').split('—')[0].trim();
+  document.getElementById('profileDisplay').innerHTML = `
+    <div style="margin-bottom:10px">
+      <div style="font-size:0.8rem;color:#ccc;margin-bottom:3px">${userProfile.role||''}</div>
+      <div style="font-size:0.73rem;color:#666;margin-bottom:2px">${userProfile.organisation||''}</div>
+      ${userProfile._lastUpdated?`<div style="font-family:'DM Mono',monospace;font-size:0.58rem;color:#444;margin-top:3px">Updated ${userProfile._lastUpdated}${userProfile._smartUpdated?' · ✦ Smart':''}</div>`:''}
+    </div>
+    ${topics.length?`<div class="sb-label" style="margin-top:10px;margin-bottom:5px">Focus areas</div><div>${topics.map(t=>`<span class="profile-tag">${t}</span>`).join('')}</div>`:''}
+    ${userProfile.priorities?`<div class="sb-label" style="margin-top:10px;margin-bottom:4px">Priorities</div><div style="font-size:0.73rem;color:#999;line-height:1.55">${userProfile.priorities.substring(0,110)}${userProfile.priorities.length>110?'…':''}</div>`:''}
+    ${depthShort?`<div class="sb-label" style="margin-top:10px;margin-bottom:4px">Depth</div><div style="font-size:0.73rem;color:#999">${depthShort}</div>`:''}
+  `;
+  document.getElementById('profileDisplay').classList.remove('profile-empty');
+}
+
+// ═══════════════════════════════════════
+// FILE UPLOAD
+// ═══════════════════════════════════════
+let fileQueue = [];
+
+function pickSingleFile() {
+  if (!checkProfile()) return;
+  const fi = document.getElementById('fileInput');
+  fi.removeAttribute('multiple');
+  fi.value = '';
+  fi.click();
+}
+
+function pickMultipleFiles() {
+  if (!checkProfile()) return;
+  const fi = document.getElementById('fileInput');
+  fi.setAttribute('multiple', 'multiple');
+  fi.value = '';
+  fi.click();
+}
+
+function handleDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('dragover'); }
+function handleDragLeave() { document.getElementById('dropZone').classList.remove('dragover'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('dragover');
+  if (!checkProfile()) return;
+  const files = Array.from(e.dataTransfer.files).filter(f => f.type==='application/pdf'||f.type==='text/plain');
+  if (files.length) enqueueFiles(files);
+}
+function handleFileSelect(e) {
+  if (!checkProfile()) return;
+  const files = Array.from(e.target.files).filter(f => f.type==='application/pdf'||f.type==='text/plain');
+  if (files.length) enqueueFiles(files);
+}
+
+function enqueueFiles(files) {
+  fileQueue = files;
+  const queueEl = document.getElementById('fileQueue');
+  const listEl = document.getElementById('fileQueueList');
+  queueEl.style.display = 'block';
+  listEl.innerHTML = files.map((f,i) => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card);border:1px solid var(--border);border-radius:6px;margin-bottom:6px">
+      <span style="font-size:1.1rem">${f.type==='application/pdf'?'📄':'📝'}</span>
+      <div style="flex:1">
+        <div style="font-size:0.83rem;color:var(--ink)">${f.name}</div>
+        <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted)">${(f.size/1024).toFixed(0)} KB</div>
+      </div>
+    </div>`).join('');
+  const btn = document.getElementById('btnProcessQueue');
+  if (files.length > 1) {
+    btn.textContent = `Generate Weekly Digest (${files.length} documents) →`;
+  } else {
+    btn.textContent = 'Generate Briefing →';
+  }
+  setUploadAlert('','');
+}
+
+function clearQueue() {
+  fileQueue = [];
+  document.getElementById('fileQueue').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+}
+
+async function processQueue() {
+  if (!fileQueue.length) return;
+  if (fileQueue.length === 1) {
+    await processSingleFile(fileQueue[0]);
+  } else {
+    await processBatchFiles(fileQueue);
+  }
+  clearQueue();
+}
+
+async function processSingleFile(file) {
+  if (file.type==='application/pdf') {
+    setUploadAlert('Reading PDF…','info');
+    const b64 = await fileToBase64(file);
+    await generateSummaryFromPDF(file.name, b64);
+  } else {
+    await generateSummaryFromText(file.name, await file.text());
+  }
+}
+
+async function processBatchFiles(files) {
+  setUploadAlert(`Processing ${files.length} documents — generating individual briefings then synthesising a weekly digest…`,'info');
+  switchTab('summaries');
+  showBatchLoading(files.length);
+
+  // Step 1: generate individual summaries (in parallel)
+  const results = await Promise.all(files.map(async file => {
+    try {
+      if (file.type==='application/pdf') {
+        const b64 = await fileToBase64(file);
+        return { name: file.name, type: 'pdf', b64 };
+      } else {
+        return { name: file.name, type: 'text', text: await file.text() };
+      }
+    } catch(e) { return { name: file.name, error: e.message }; }
+  }));
+
+  // Step 2: fetch summaries sequentially to avoid rate limits
+  const summaries = [];
+  for (const r of results) {
+    if (r.error) continue;
+    try {
+      let parsed;
+      if (r.type==='pdf') {
+        parsed = await fetchPDFSummary(r.name, r.b64);
+      } else {
+        parsed = await fetchTextSummary(r.name, r.text);
+      }
+      const docId = Date.now() + Math.random();
+      const doc = { id: docId, title: r.name, date: new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}), summary: parsed, chatHistory: [] };
+      documents.unshift(doc);
+      summaries.push({ title: r.name, summary: parsed });
+    } catch(e) { console.error('Error on '+r.name, e); }
+  }
+
+  // Step 3: generate weekly digest
+  if (summaries.length > 1) {
+    const digest = await generateWeeklyDigest(summaries);
+    const digestId = Date.now();
+    const digestDoc = {
+      id: digestId,
+      title: `📋 Weekly Digest — ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'})} (${summaries.length} documents)`,
+      date: new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),
+      summary: digest,
+      isDigest: true,
+      digestSources: summaries.map(s=>s.title),
+      chatHistory: []
+    };
+    documents.unshift(digestDoc);
+  }
+
+  renderDocList();
+  renderSummaries();
+  document.getElementById('btnDynamic').disabled = false;
+  document.getElementById('dynamicNote').textContent = 'Questions tailored to your docs & conversations';
+  document.getElementById('dynamicNote').style.color = '#8bc34a';
+  setUploadAlert(`✓ ${summaries.length} briefings generated${summaries.length>1?' + weekly digest':''}.`,'success');
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function fetchTextSummary(title, text) {
+  const snippet = text.length>14000 ? text.substring(0,14000)+'\n[truncated]' : text;
+  const bgContext = buildBackgroundContext();
+  const prompt = `Analyse this document for the following official:\n\n${buildProfileText()}${bgContext ? '\n\nBACKGROUND ANALYTICAL CONTEXT (use as a light interpretive lens where relevant):\n'+bgContext : ''}\n\nDOCUMENT TITLE: ${title}\nDOCUMENT:\n${snippet}\n\n${jsonInstructions()}`;
+  const res = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,
+      system:'Expert policy briefing analyst. Return ONLY valid JSON.',
+      messages:[{role:'user',content:prompt}]})
+  });
+  const data = await res.json();
+  return JSON.parse(data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim());
+}
+
+async function fetchPDFSummary(filename, b64) {
+  const bgContext = buildBackgroundContext();
+  const res = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,
+      system:'Expert policy briefing analyst. Return ONLY valid JSON.',
+      messages:[{role:'user',content:[
+        {type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},
+        {type:'text',text:`Analyse for:\n\n${buildProfileText()}${bgContext ? '\n\nBACKGROUND ANALYTICAL CONTEXT (use as a light interpretive lens where relevant):\n'+bgContext : ''}\n\n${jsonInstructions()}`}
+      ]}]})
+  });
+  const data = await res.json();
+  return JSON.parse(data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim());
+}
+
+async function generateWeeklyDigest(summaries) {
+  const summaryBlock = summaries.map((s,i) => `
+DOCUMENT ${i+1}: ${s.title}
+Core finding: ${s.summary?.oneliner||''}
+Key findings: ${(s.summary?.keyFindings||[]).join(' | ')}
+Relevant to official: ${(s.summary?.relevantToYou||[]).join(' | ')}
+Watch points: ${(s.summary?.watchPoints||[]).join(' | ')}
+  `).join('\n---\n');
+
+  const prompt = `You are synthesising a weekly reading digest for a senior policy official from ${summaries.length} documents they have received this week.
+
+OFFICIAL'S PROFILE:
+${buildProfileText()}
+
+INDIVIDUAL DOCUMENT SUMMARIES:
+${summaryBlock}
+
+Produce a single synthesising digest. Return ONLY a JSON object (no markdown) with these keys:
+{
+  "relevanceScore": "High/Medium/Low — overall relevance of this week's reading to the official",
+  "oneliner": "One sentence capturing the dominant theme or signal across this week's documents",
+  "overview": "3–4 sentences synthesising what this week's documents collectively say — common threads, diverging signals, and overall significance for this official",
+  "keyFindings": ["The most important cross-cutting finding", "Second finding", "Third finding"],
+  "relevantToYou": ["Most important implication for this official's specific role and priorities", "Second implication", "Third implication"],
+  "convergingThemes": ["Theme that appears across multiple documents", "Another converging theme"],
+  "divergingSignals": ["A tension or contradiction between documents, if any"],
+  "priorityReadingOrder": ["Document title to read first and why", "Second priority", "Third priority"],
+  "actionableInsights": ["What this official should do or watch for this week", "Another action"],
+  "watchPoints": ["Key risk or uncertainty to monitor"],
+  "recommendedAction": "The single most important thing this official should do in light of this week's reading"
+}`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,
+      system:'Expert policy synthesis analyst. Return ONLY valid JSON.',
+      messages:[{role:'user',content:prompt}]})
+  });
+  const data = await res.json();
+  return JSON.parse(data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim());
+}
+
+function showBatchLoading(count) {
+  document.getElementById('summariesArea').innerHTML = `
+    <div class="loading-state">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">Processing ${count} documents…</div>
+      <div class="loading-sub">Generating individual briefings then synthesising your weekly digest</div>
+    </div>`;
+}
+
+async function analyzeText() {
+  if (!checkProfile()) return;
+  const text = document.getElementById('pasteText').value.trim();
+  if (!text) { setUploadAlert('Please paste some text first.','error'); return; }
+  const title = document.getElementById('docTitleInput').value.trim()||'Untitled Document';
+  await generateSummaryFromText(title, text);
+}
+
+function checkProfile() {
+  if (!userProfile.role) { setUploadAlert('Please complete the profile interview first.','error'); return false; }
+  return true;
+}
+function setUploadAlert(msg,type) {
+  document.getElementById('uploadAlert').innerHTML = `<div class="${type==='error'?'alert':'success-banner'}">${msg}</div>`;
+}
+
+// ═══════════════════════════════════════
+// SUMMARY GENERATION
+// ═══════════════════════════════════════
+function buildBackgroundContext() {
+  if (!backgroundDocs.length) return '';
+  return backgroundDocs.map(d =>
+    'BACKGROUND DOCUMENT — "' + d.label + '"' + (d.description ? ' ('+d.description+')' : '') + ':\n' +
+    d.text.substring(0, 3000) + (d.text.length > 3000 ? '\n[truncated]' : '')
+  ).join('\n\n---\n\n');
+}
+
+function buildProfileText() {
+  const topics = (userProfile.topics||'').split('|||').filter(Boolean).join(', ');
+  const outputs = (userProfile.outputs||'').split('|||').filter(Boolean).join(', ');
+  const extra = Object.entries(userProfile).filter(([k])=>k.startsWith('dynamic_')).map(([k,v])=>`${k}: ${v}`).join('\n');
+  return `ROLE: ${userProfile.role||'Policy advisor'}
+ORGANISATION: ${userProfile.organisation||''}
+COORDINATION SCOPE: ${userProfile.coordination||''}
+SUBJECT AREAS: ${topics}
+TIME HORIZON: ${userProfile.horizon||''}
+WORK OUTPUTS: ${outputs}
+CURRENT PRIORITIES: ${userProfile.priorities||''}
+STAKEHOLDERS / AUDIENCES: ${userProfile.stakeholders||''}
+PREFERRED DEPTH: ${(userProfile.summaryDepth||'Standard briefing').split('—')[0].trim()}
+GEOGRAPHIC / INSTITUTIONAL FOCUS: ${userProfile.geoFocus||''}
+${extra}`.trim();
+}
+
+function jsonInstructions() {
+  const d = (userProfile.summaryDepth||'').toLowerCase();
+  const note = d.includes('snapshot') ? 'Be concise — 1–2 bullets per section max.'
+    : d.includes('deep') ? 'Be comprehensive — include technical nuance and caveats.'
+    : 'Be balanced — clear and substantive.';
+  const bgNote = backgroundDocs.length
+    ? `You have access to ${backgroundDocs.length} background document(s) — analytical frameworks or methodologies the official works with. Use these as a light interpretive lens: where genuinely relevant, let them inform how you frame findings, but do not force connections or reference them in every section. Only surface a background document link when it meaningfully adds context.`
+    : '';
+  return `${note}${bgNote ? '\n\n'+bgNote : ''}\n\nReturn ONLY a JSON object (no markdown) with these keys:\n{"relevanceScore":"High/Medium/Low","oneliner":"One sentence","overview":"2–3 sentences","keyFindings":["..."],"relevantToYou":["..."],"actionableInsights":["..."],"watchPoints":["..."],"frameworkLinks":["Only include if a background doc is genuinely relevant — e.g. \'This finding directly engages the debt sustainability framework you use\' — omit section entirely if not applicable"],"recommendedAction":"...or null"}`;
+}
+
+async function generateSummaryFromText(title, text) {
+  const docId = Date.now();
+  showLoading(title); switchTab('summaries');
+  try {
+    const parsed = await fetchTextSummary(title, text);
+    addDocument(docId, title, parsed);
+  } catch(err) { showError(err); }
+}
+
+async function generateSummaryFromPDF(filename, b64) {
+  const docId = Date.now();
+  showLoading(filename); switchTab('summaries');
+  try {
+    const parsed = await fetchPDFSummary(filename, b64);
+    addDocument(docId, filename, parsed);
+  } catch(err) { showError(err); }
+}
+
+function addDocument(docId, title, summary) {
+  documents.unshift({id:docId, title, date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}), summary, chatHistory:[]});
+  renderDocList(); renderSummaries();
+  scheduleSave();
+  driveScheduleSave();
+  setUploadAlert('Briefing generated.','success');
+  const pt = document.getElementById('pasteText'); if(pt) pt.value='';
+  const dt = document.getElementById('docTitleInput'); if(dt) dt.value='';
+  document.getElementById('btnDynamic').disabled = false;
+  document.getElementById('dynamicNote').textContent = 'Questions tailored to your docs & conversations';
+  document.getElementById('dynamicNote').style.color = '#8bc34a';
+}
+
+function showLoading(title) {
+  document.getElementById('summariesArea').innerHTML = `<div class="loading-state"><div class="loading-spinner"></div><div class="loading-text">Generating your briefing…</div><div class="loading-sub">Analysing "${title}" against your profile</div></div>`;
+}
+function showError(err) {
+  document.getElementById('summariesArea').innerHTML = `<div class="alert">Error: ${err.message}</div>`;
+}
+
+// ═══════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════
+function toggleChat(docId) {
+  const panel = document.getElementById('chatPanel_'+docId);
+  const chev = document.getElementById('chev_'+docId);
+  if (panel.classList.contains('open')) { panel.classList.remove('open'); chev.textContent='▾'; }
+  else { panel.classList.add('open'); chev.textContent='▴'; scrollChat(docId); }
+}
+function scrollChat(docId) { setTimeout(()=>{ const el=document.getElementById('chatMsgs_'+docId); if(el) el.scrollTop=el.scrollHeight; },50); }
+
+async function sendChat(docId) {
+  const input = document.getElementById('chatIn_'+docId);
+  const msg = input.value.trim();
+  if (!msg) return;
+  const doc = documents.find(d=>d.id===docId);
+  if (!doc) return;
+  input.value=''; input.style.height='auto';
+  doc.chatHistory.push({role:'user',content:msg});
+  renderChatMsgs(docId); scrollChat(docId);
+
+  const typing = document.getElementById('chatTyping_'+docId);
+  const sendBtn = document.getElementById('chatSend_'+docId);
+  typing.style.display='block'; sendBtn.disabled=true;
+
+  const s = doc.summary||{};
+  const system = `You are a policy briefing assistant helping a senior official explore a document.
+
+OFFICIAL'S PROFILE:
+${buildProfileText()}
+
+DOCUMENT BRIEFING (what you summarised):
+Title: ${doc.title}
+Core finding: ${s.oneliner||''}
+Overview: ${s.overview||''}
+Key findings: ${(s.keyFindings||[]).join('; ')}
+Relevant to them: ${(s.relevantToYou||[]).join('; ')}
+Actionable insights: ${(s.actionableInsights||[]).join('; ')}
+Watch points: ${(s.watchPoints||[]).join('; ')}
+Recommended action: ${s.recommendedAction||''}
+
+Answer precisely and in terms relevant to their role and priorities. If asked to elaborate, do so substantively. If asked something outside the document's scope, say so clearly. Be concise but thorough.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,
+        system, messages:doc.chatHistory.map(m=>({role:m.role,content:m.content}))})
+    });
+    const data = await res.json();
+    const reply = data.content.map(i=>i.text||'').join('').trim();
+    doc.chatHistory.push({role:'assistant',content:reply});
+    renderChatMsgs(docId); scrollChat(docId);
+    updateChatBadge(docId);
+    scheduleSave();
+    driveScheduleSave();
+  } catch(err) {
+    doc.chatHistory.push({role:'assistant',content:'Error: '+err.message});
+    renderChatMsgs(docId);
+  } finally {
+    typing.style.display='none'; sendBtn.disabled=false;
+  }
+}
+
+function handleChatKey(e,docId) { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat(docId);} }
+
+function renderChatMsgs(docId) {
+  const doc = documents.find(d=>d.id===docId);
+  const el = document.getElementById('chatMsgs_'+docId);
+  if (!doc||!el) return;
+  if (!doc.chatHistory.length) {
+    el.innerHTML = `<div style="text-align:center;font-size:0.78rem;color:var(--muted);padding:14px">Ask a question about this document…</div>`;
+    return;
+  }
+  el.innerHTML = doc.chatHistory.map(m=>`
+    <div class="chat-msg ${m.role==='user'?'user':''}">
+      <div class="chat-avatar ${m.role==='user'?'avatar-user':'avatar-agent'}">${m.role==='user'?'You':'AI'}</div>
+      <div class="chat-bubble ${m.role==='user'?'bubble-user':'bubble-agent'}">${m.content.replace(/\n/g,'<br>')}</div>
+    </div>`).join('');
+}
+
+function updateChatBadge(docId) {
+  const doc = documents.find(d=>d.id===docId);
+  const count = (doc?.chatHistory||[]).filter(m=>m.role==='user').length;
+  const el = document.getElementById('chatCount_'+docId);
+  if (el) { el.textContent=count; el.style.display=count>0?'inline':'none'; }
+}
+
+// ═══════════════════════════════════════
+// RENDER SUMMARIES
+// ═══════════════════════════════════════
+function renderSummaries() {
+  if (!documents.length) {
+    document.getElementById('summariesArea').innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">No briefings yet</div><div class="empty-sub">Upload a document to generate your first briefing.</div></div>`;
+    return;
+  }
+  const bullets = (arr,cls) => (arr||[]).map(f=>`<div class="bullet-item"><div class="bullet-dot ${cls}"></div><div class="s-text">${f}</div></div>`).join('');
+  document.getElementById('summariesArea').innerHTML = documents.map(doc=>{
+    const s = doc.summary||{};
+    const relColor = s.relevanceScore==='High'?'#2d6a4f':s.relevanceScore==='Medium'?'#b8943f':'#666';
+    const chatCount = (doc.chatHistory||[]).filter(m=>m.role==='user').length;
+    return `
+    <div class="summary-card">
+      <div class="summary-card-header">
+        <div>
+          <div class="summary-doc-title">${doc.title}</div>
+          <div class="summary-doc-meta">${doc.date} · BRIEFING</div>
+        </div>
+        <div class="rel-badge" style="background:${relColor};color:white">${s.relevanceScore||'?'} Relevance</div>
+      </div>
+      <div class="summary-body">
+        ${s.oneliner?`<div class="summary-oneliner">"${s.oneliner}"</div>`:''}
+        <div class="s-section"><div class="s-label">Overview</div><div class="s-text">${s.overview||''}</div></div>
+        ${(s.keyFindings||[]).length?`<div class="s-section"><div class="s-label">Key Findings</div>${bullets(s.keyFindings,'dot-gold')}</div>`:''}
+        ${(s.relevantToYou||[]).length?`<div class="s-section"><div class="s-label">Relevant to Your Work</div>${bullets(s.relevantToYou,'dot-red')}</div>`:''}
+        ${(s.actionableInsights||[]).length?`<div class="s-section"><div class="s-label">Actionable Insights</div>${bullets(s.actionableInsights,'dot-blue')}</div>`:''}
+        ${(s.watchPoints||[]).length?`<div class="s-section"><div class="s-label">Watch Points</div>${bullets(s.watchPoints,'dot-grey')}</div>`:''}
+        ${(s.frameworkLinks||[]).length?`<div class="s-section"><div class="s-label" style="color:var(--success)">Background Framework Links</div>${bullets(s.frameworkLinks,'dot-grey')}</div>`:''}
+        ${s.recommendedAction&&s.recommendedAction!=='null'?`<div class="s-section"><div class="s-label">Recommended Action</div><div class="rec-box"><div class="s-text">${s.recommendedAction}</div></div></div>`:''}
+        ${doc.isDigest&&(s.convergingThemes||[]).length?`<div class="s-section"><div class="s-label">Converging Themes</div>${bullets(s.convergingThemes,'dot-gold')}</div>`:''}
+        ${doc.isDigest&&(s.divergingSignals||[]).length?`<div class="s-section"><div class="s-label">Diverging Signals</div>${bullets(s.divergingSignals,'dot-red')}</div>`:''}
+        ${doc.isDigest&&(s.priorityReadingOrder||[]).length?`<div class="s-section"><div class="s-label">Priority Reading Order</div>${(s.priorityReadingOrder||[]).map((f,i)=>`<div class="bullet-item"><div style="width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--gold);font-size:0.65rem;font-family:'DM Mono',monospace;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:4px">${i+1}</div><div class="s-text">${f}</div></div>`).join('')}</div>`:''}
+        ${doc.isDigest&&doc.digestSources?`<div class="s-section"><div class="s-label">Documents Included</div><div style="display:flex;flex-wrap:wrap;gap:6px">${doc.digestSources.map(t=>`<span style="font-family:'DM Mono',monospace;font-size:0.68rem;background:var(--cream);border:1px solid var(--border);padding:2px 8px;border-radius:3px">${t}</span>`).join('')}</div></div>`:''}
+      </div>
+      <div class="chat-section">
+        <div class="chat-toggle" onclick="toggleChat(${doc.id})">
+          <div class="chat-toggle-label">
+            💬 Ask about this document
+            <span class="chat-count" id="chatCount_${doc.id}" style="display:${chatCount>0?'inline':'none'}">${chatCount}</span>
+          </div>
+          <span id="chev_${doc.id}">▾</span>
+        </div>
+        <div class="chat-panel" id="chatPanel_${doc.id}">
+          <div class="chat-messages" id="chatMsgs_${doc.id}">
+            <div style="text-align:center;font-size:0.78rem;color:var(--muted);padding:14px">Ask a question about this document…</div>
+          </div>
+          <div class="chat-typing" id="chatTyping_${doc.id}" style="display:none">Agent is thinking…</div>
+          <div class="chat-input-row">
+            <textarea class="chat-input" id="chatIn_${doc.id}" rows="1"
+              placeholder="Elaborate on the debt findings… What does this mean for the G20 agenda?…"
+              onkeydown="handleChatKey(event,${doc.id})"
+              oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+            <button class="chat-send" id="chatSend_${doc.id}" onclick="sendChat(${doc.id})">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderDocList() {
+  document.getElementById('docList').innerHTML = documents.length
+    ? documents.map(d=>`<div class="doc-item" onclick="switchTab('summaries')"><div class="doc-item-title">${d.title}</div><div class="doc-item-meta">${d.date} · ${d.summary?.relevanceScore||'?'} rel.</div></div>`).join('')
+    : '<div class="profile-empty">No documents yet.</div>';
+}
+
+// ═══════════════════════════════════════
+// BACKGROUND LIBRARY
+// ═══════════════════════════════════════
+function toggleBgPaste() {
+  const el = document.getElementById('bgPasteArea');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function handleBgFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const label = document.getElementById('bgDocLabel').value.trim() || file.name;
+  const desc = document.getElementById('bgDocDesc').value.trim();
+  setBgAlert('Reading file…', 'info');
+
+  try {
+    let text = '';
+    if (file.type === 'application/pdf') {
+      const b64 = await fileToBase64(file);
+      // Extract text via Claude
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000,
+          system: 'Extract and return the full text content of this document. Return plain text only, no commentary.',
+          messages: [{role:'user', content:[
+            {type:'document', source:{type:'base64', media_type:'application/pdf', data:b64}},
+            {type:'text', text:'Extract the full text of this document.'}
+          ]}]})
+      });
+      const data = await res.json();
+      text = data.content.map(i=>i.text||'').join('').trim();
+    } else {
+      text = await file.text();
+    }
+    addBgDoc(label, desc, text);
+  } catch(err) {
+    setBgAlert('Error reading file: ' + err.message, 'error');
+  }
+  e.target.value = '';
+}
+
+function addBgDocFromPaste() {
+  const label = document.getElementById('bgDocLabel').value.trim();
+  const desc = document.getElementById('bgDocDesc').value.trim();
+  const text = document.getElementById('bgDocText').value.trim();
+  if (!label) { setBgAlert('Please enter a label for this document.', 'error'); return; }
+  if (!text) { setBgAlert('Please paste some text.', 'error'); return; }
+  addBgDoc(label, desc, text);
+  document.getElementById('bgDocText').value = '';
+  document.getElementById('bgPasteArea').style.display = 'none';
+}
+
+function addBgDoc(label, description, text) {
+  const id = Date.now();
+  backgroundDocs.push({ id, label, description, text,
+    added: new Date().toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})
+  });
+  document.getElementById('bgDocLabel').value = '';
+  document.getElementById('bgDocDesc').value = '';
+  renderBgLibrary();
+  renderBgSidebar();
+  scheduleSave();
+  driveScheduleSave();
+  setBgAlert(`✓ "${label}" added to your background library. It will inform all future briefings.`, 'success');
+}
+
+function removeBgDoc(id) {
+  backgroundDocs = backgroundDocs.filter(d => d.id !== id);
+  renderBgLibrary();
+  renderBgSidebar();
+  driveScheduleSave();
+}
+
+function renderBgLibrary() {
+  const el = document.getElementById('bgLibList');
+  if (!backgroundDocs.length) {
+    el.innerHTML = `<div class="empty-state" style="padding:40px 20px"><div class="empty-icon">📚</div><div class="empty-title">Library is empty</div><div class="empty-sub">Add analytical frameworks or methodologies that the agent should use as a lens when reading your documents.</div></div>`;
+    return;
+  }
+  el.innerHTML = backgroundDocs.map(d => `
+    <div class="bg-doc-card">
+      <div class="bg-doc-icon">📘</div>
+      <div class="bg-doc-body">
+        <div class="bg-doc-label">Background Document</div>
+        <div class="bg-doc-title">${d.label}</div>
+        ${d.description ? `<div class="bg-doc-desc">${d.description}</div>` : ''}
+        <div style="margin-top:6px;font-family:'DM Mono',monospace;font-size:0.6rem;color:#aaa">
+          Added ${d.added} · ${(d.text.length/4).toFixed(0)} words approx.
+        </div>
+      </div>
+      <button class="bg-doc-remove" onclick="removeBgDoc(${d.id})" title="Remove">✕</button>
+    </div>`).join('');
+}
+
+function renderBgSidebar() {
+  const el = document.getElementById('bgLibSidebar');
+  if (!backgroundDocs.length) {
+    el.className = 'profile-empty';
+    el.textContent = 'No background documents yet.';
+    return;
+  }
+  el.className = '';
+  el.innerHTML = backgroundDocs.map(d =>
+    `<div class="bg-active-pill" style="margin-bottom:4px;display:flex">📘 ${d.label.substring(0,28)}${d.label.length>28?'…':''}</div>`
+  ).join('');
+}
+
+function setBgAlert(msg, type) {
+  document.getElementById('bgAlert').innerHTML =
+    `<div class="${type==='error'?'alert':'success-banner'}">${msg}</div>`;
+}
+
+// ═══════════════════════════════════════
+// LOCAL STORAGE PERSISTENCE
+// ═══════════════════════════════════════
+const STORAGE_KEY = 'pba_data_v1';
+
+function saveToLocal() {
+  try {
+    const data = { userProfile, documents, backgroundDocs, savedAt: new Date().toISOString() };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const el = document.getElementById('saveStatus');
+    if (el) { el.textContent = '● Saved'; el.style.color = '#8bc34a'; setTimeout(() => { el.textContent = ''; }, 2000); }
+    updateLocalSaveStatus();
+  } catch(e) { console.warn('Local save failed:', e); }
+}
+
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (data.userProfile) userProfile = data.userProfile;
+    if (data.documents) documents = data.documents;
+    if (data.backgroundDocs) backgroundDocs = data.backgroundDocs;
+    return data;
+  } catch(e) { console.warn('Local load failed:', e); return false; }
+}
+
+function updateLocalSaveStatus() {
+  const el = document.getElementById('localSaveStatus');
+  if (!el) return;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) { el.textContent = 'Nothing saved yet.'; return; }
+    const data = JSON.parse(raw);
+    const d = new Date(data.savedAt);
+    const fmt = d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) + ' ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+    const docCount = (data.documents||[]).length;
+    const bgCount = (data.backgroundDocs||[]).length;
+    el.textContent = `Auto-saved ${fmt} · ${docCount} briefing${docCount!==1?'s':''}, ${bgCount} background doc${bgCount!==1?'s':''}`;
+    el.style.fontStyle = 'normal';
+    el.style.color = '#8bc34a';
+  } catch(e) { el.textContent = 'Save status unknown.'; }
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportData() {
+  const data = { userProfile, documents, backgroundDocs, exportedAt: new Date().toISOString(), version: 1 };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `policy-briefing-backup-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Import ────────────────────────────────────────────────────────────────────
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.userProfile && !data.documents) { alert('This does not look like a valid backup file.'); return; }
+      if (!confirm('This will replace your current profile and all briefings with the backup. Continue?')) return;
+      userProfile = data.userProfile || {};
+      documents = data.documents || [];
+      backgroundDocs = data.backgroundDocs || [];
+      saveToLocal();
+      updateProfileDisplay();
+      renderDocList();
+      renderSummaries();
+      renderBgLibrary();
+      renderBgSidebar();
+      document.getElementById('btnDynamic').disabled = documents.length === 0;
+      if (documents.length > 0) {
+        document.getElementById('dynamicNote').textContent = 'Questions tailored to your docs & conversations';
+        document.getElementById('dynamicNote').style.color = '#8bc34a';
+      }
+      alert('Backup restored successfully.');
+    } catch(err) { alert('Could not read backup file: ' + err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ── Auto-save trigger — call after every state change ────────────────────────
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveToLocal, 800);
+}
+
+// INIT — load saved data then render
+(function init() {
+  const saved = loadFromLocal();
+  renderQuestion();
+  if (saved && saved.userProfile && saved.userProfile.role) {
+    updateProfileDisplay();
+    document.getElementById('tabInterview').textContent = '✓ Profile Set';
+    document.getElementById('navInterview').textContent = '⚙ Profile';
+  }
+  if (saved && saved.documents && saved.documents.length > 0) {
+    renderDocList();
+    renderSummaries();
+    document.getElementById('btnDynamic').disabled = false;
+    document.getElementById('dynamicNote').textContent = 'Questions tailored to your docs & conversations';
+    document.getElementById('dynamicNote').style.color = '#8bc34a';
+  }
+  if (saved && saved.backgroundDocs && saved.backgroundDocs.length > 0) {
+    renderBgLibrary();
+    renderBgSidebar();
+  }
+  updateLocalSaveStatus();
+})();
+</script>
+</body>
+</html>
