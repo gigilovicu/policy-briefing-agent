@@ -1210,47 +1210,103 @@ function setBgAlert(msg, type) {
 }
 
 // ═══════════════════════════════════════
-// LOCAL STORAGE PERSISTENCE
+// ═══════════════════════════════════════
+// PERSISTENCE — IndexedDB with localStorage fallback
 // ═══════════════════════════════════════
 const STORAGE_KEY = 'pba_data_v1';
+const DB_NAME = 'PolicyBriefingAgent';
+const DB_STORE = 'appdata';
+const DB_VERSION = 1;
 
-function saveToLocal() {
-  try {
-    const data = { userProfile, documents, backgroundDocs, savedAt: new Date().toISOString() };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    const el = document.getElementById('saveStatus');
-    if (el) { el.textContent = '● Saved'; el.style.color = '#8bc34a'; setTimeout(() => { el.textContent = ''; }, 2000); }
-    updateLocalSaveStatus();
-  } catch(e) { console.warn('Local save failed:', e); }
+let db = null;
+
+// Open IndexedDB
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (db) { resolve(db); return; }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
 }
 
-function loadFromLocal() {
+// Save to IndexedDB, fall back to localStorage
+async function saveToLocal() {
+  const data = { userProfile, documents, backgroundDocs, savedAt: new Date().toISOString() };
+  const json = JSON.stringify(data);
+
+  // Try IndexedDB first
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-    if (data.userProfile) userProfile = data.userProfile;
-    if (data.documents) documents = data.documents;
-    if (data.backgroundDocs) backgroundDocs = data.backgroundDocs;
-    return data;
-  } catch(e) { console.warn('Local load failed:', e); return false; }
+    const d = await openDB();
+    const tx = d.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(json, STORAGE_KEY);
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+  } catch(e) {
+    console.warn('IndexedDB save failed, trying localStorage:', e);
+    // Fallback to localStorage
+    try { localStorage.setItem(STORAGE_KEY, json); } catch(e2) { console.warn('localStorage also failed:', e2); }
+  }
+
+  // Always also try localStorage as belt-and-braces
+  try { localStorage.setItem(STORAGE_KEY, json); } catch(e) {}
+
+  const el = document.getElementById('saveStatus');
+  if (el) { el.textContent = '● Saved'; el.style.color = '#8bc34a'; setTimeout(() => { el.textContent = ''; }, 2000); }
+  updateLocalSaveStatus(data);
 }
 
-function updateLocalSaveStatus() {
+// Load from IndexedDB, fall back to localStorage
+async function loadFromLocal() {
+  let data = null;
+
+  // Try IndexedDB first
+  try {
+    const d = await openDB();
+    const tx = d.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).get(STORAGE_KEY);
+    const raw = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = rej; });
+    if (raw) data = JSON.parse(raw);
+  } catch(e) {
+    console.warn('IndexedDB load failed, trying localStorage:', e);
+  }
+
+  // Fall back to localStorage if IndexedDB had nothing
+  if (!data) {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) data = JSON.parse(raw);
+    } catch(e) { console.warn('localStorage load failed:', e); }
+  }
+
+  if (!data) return null;
+  if (data.userProfile) userProfile = data.userProfile;
+  if (data.documents) documents = data.documents;
+  if (data.backgroundDocs) backgroundDocs = data.backgroundDocs;
+  return data;
+}
+
+function updateLocalSaveStatus(data) {
   const el = document.getElementById('localSaveStatus');
   if (!el) return;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) { el.textContent = 'Nothing saved yet.'; return; }
-    const data = JSON.parse(raw);
-    const d = new Date(data.savedAt);
-    const fmt = d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) + ' ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
-    const docCount = (data.documents||[]).length;
-    const bgCount = (data.backgroundDocs||[]).length;
-    el.textContent = `Auto-saved ${fmt} · ${docCount} briefing${docCount!==1?'s':''}, ${bgCount} background doc${bgCount!==1?'s':''}`;
-    el.style.fontStyle = 'normal';
-    el.style.color = '#8bc34a';
-  } catch(e) { el.textContent = 'Save status unknown.'; }
+  if (!data) {
+    // Try to read from localStorage for display
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) { el.textContent = 'Nothing saved yet.'; return; }
+      data = JSON.parse(raw);
+    } catch(e) { el.textContent = 'Nothing saved yet.'; return; }
+  }
+  const d = new Date(data.savedAt);
+  const fmt = d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) + ' ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+  const docCount = (data.documents||[]).length;
+  const bgCount = (data.backgroundDocs||[]).length;
+  el.textContent = `Auto-saved ${fmt} · ${docCount} briefing${docCount!==1?'s':''}, ${bgCount} background doc${bgCount!==1?'s':''}`;
+  el.style.fontStyle = 'normal';
+  el.style.color = '#8bc34a';
 }
 
 // ── Export ────────────────────────────────────────────────────────────────────
@@ -1259,10 +1315,11 @@ function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const date = new Date().toISOString().slice(0,10);
   a.href = url;
-  a.download = `policy-briefing-backup-${date}.json`;
+  a.download = `policy-briefing-backup-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
   a.click();
+  document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
@@ -1271,7 +1328,7 @@ function importData(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = ev => {
+  reader.onload = async ev => {
     try {
       const data = JSON.parse(ev.target.result);
       if (!data.userProfile && !data.documents) { alert('This does not look like a valid backup file.'); return; }
@@ -1279,7 +1336,7 @@ function importData(e) {
       userProfile = data.userProfile || {};
       documents = data.documents || [];
       backgroundDocs = data.backgroundDocs || [];
-      saveToLocal();
+      await saveToLocal();
       updateProfileDisplay();
       renderDocList();
       renderSummaries();
@@ -1297,7 +1354,7 @@ function importData(e) {
   e.target.value = '';
 }
 
-// ── Auto-save trigger — call after every state change ────────────────────────
+// ── Auto-save trigger ─────────────────────────────────────────────────────────
 let saveTimer = null;
 function scheduleSave() {
   clearTimeout(saveTimer);
@@ -1305,8 +1362,8 @@ function scheduleSave() {
 }
 
 // INIT — load saved data then render
-(function init() {
-  const saved = loadFromLocal();
+(async function init() {
+  const saved = await loadFromLocal();
   renderQuestion();
   if (saved && saved.userProfile && saved.userProfile.role) {
     updateProfileDisplay();
@@ -1324,7 +1381,7 @@ function scheduleSave() {
     renderBgLibrary();
     renderBgSidebar();
   }
-  updateLocalSaveStatus();
+  updateLocalSaveStatus(saved);
 })();
 </script>
 </body>
